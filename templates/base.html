@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}MITS AI Campus{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head><body>
+<nav><span class="brand">🤖 MITS AI Campus</span>
+<a href="/" class="{{ 'on' if page=='home' }}">Home</a><a href="/navigator" class="{{ 'on' if page=='nav' }}">Navigator</a><a href="/games" class="{{ 'on' if page=='games' }}">Game Zone</a></nav>
+{% block content %}{% endblock %}
+<script>
+const $=i=>document.getElementById(i),sleep=ms=>new Promise(r=>setTimeout(r,ms)),css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const post=(u,d)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}).then(r=>r.json());
+</script>
+{% block scripts %}{% endblock %}</body></html>

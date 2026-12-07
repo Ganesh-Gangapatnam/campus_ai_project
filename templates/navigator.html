@@ -1,0 +1,44 @@
+{% extends "base.html" %}{% block title %}Campus Navigator{% endblock %}{% block content %}
+<div class="wrap"><h1 class="h1">🗺️ Campus Navigator</h1><p class="sub">Pick two places and watch the search. Yellow = explored, green = final route.</p>
+<div class="card bar">
+<label>From<select id="start"></select></label><label>To<select id="goal"></select></label>
+<label>Algorithm<select id="algo"><option value="astar">A* (shortest, smart)</option><option value="bfs">BFS</option><option value="dfs">DFS</option><option value="greedy">Best-First (heuristic)</option></select></label>
+<label>Delay (ms)<input id="speed" type="number" value="250" min="0" step="50" style="width:90px"></label>
+<button class="btn pri" onclick="run()">▶ Run live</button><button class="btn" onclick="compare()">Compare all</button></div>
+<canvas id="cv" width="1000" height="600"></canvas><div class="stat" id="stat">Choose places and press Run live.</div><div id="cmp"></div></div>{% endblock %}
+{% block scripts %}<script>
+const ctx=$('cv').getContext('2d');let G,N={},vis=new Set(),path=[],busy=false;
+const AL={astar:'A*',bfs:'BFS',dfs:'DFS',greedy:'Best-First'};
+function draw(){
+ ctx.clearRect(0,0,1000,600);ctx.lineCap='round';
+ ctx.strokeStyle=css('--bd');ctx.lineWidth=7;
+ G.edges.forEach(([a,b])=>{ctx.beginPath();ctx.moveTo(N[a].x,N[a].y);ctx.lineTo(N[b].x,N[b].y);ctx.stroke();});
+ if(path.length>1){ctx.strokeStyle=css('--ok');ctx.lineWidth=7;ctx.shadowColor=css('--ok');ctx.shadowBlur=16;ctx.beginPath();path.forEach((id,i)=>i?ctx.lineTo(N[id].x,N[id].y):ctx.moveTo(N[id].x,N[id].y));ctx.stroke();ctx.shadowBlur=0;}
+ ctx.font='600 13px system-ui';ctx.textAlign='center';
+ G.nodes.forEach(n=>{
+  const onP=path.includes(n.id),sel=n.id===$('start').value||n.id===$('goal').value,r=n.junction?5:11;
+  ctx.fillStyle=onP?css('--ok'):vis.has(n.id)?css('--warn'):n.junction?css('--mut'):css('--a1');
+  ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=n.junction?0:12;ctx.beginPath();ctx.arc(n.x,n.y,r,0,7);ctx.fill();ctx.shadowBlur=0;
+  if(sel){ctx.strokeStyle=css('--a2');ctx.lineWidth=3;ctx.beginPath();ctx.arc(n.x,n.y,r+6,0,7);ctx.stroke();}
+  if(!n.junction){ctx.lineWidth=4;ctx.strokeStyle=css('--bg1');ctx.strokeText(n.name,n.x,n.y-19);ctx.fillStyle=css('--tx');ctx.fillText(n.name,n.x,n.y-19);}
+ });
+}
+async function run(){
+ if(busy)return;busy=true;vis=new Set();path=[];draw();
+ const r=await(await fetch(`/api/search?algo=${$('algo').value}&start=${$('start').value}&goal=${$('goal').value}`)).json();
+ for(const id of r.visited){vis.add(id);draw();await sleep(+$('speed').value);}
+ for(let i=1;i<=r.path.length;i++){path=r.path.slice(0,i);draw();await sleep(120);}
+ $('stat').textContent=r.path.length?`${AL[$('algo').value]} · nodes expanded: ${r.expanded} · distance: ${r.cost} m · route: ${r.path.filter(i=>!N[i].junction).map(i=>N[i].name).join(' → ')}`:'No path found.';
+ busy=false;
+}
+async function compare(){
+ const r=await(await fetch(`/api/compare?start=${$('start').value}&goal=${$('goal').value}`)).json();
+ $('cmp').innerHTML='<div class="card"><table class="tbl"><tr><th>Algorithm</th><th>Nodes expanded</th><th>Distance (m)</th><th>Shortest?</th></tr>'+
+ Object.entries(r).map(([a,v])=>`<tr><td>${AL[a]}</td><td>${v.expanded}</td><td>${v.cost}</td><td>${v.cost===r.astar.cost?'✅ Yes':'❌ No'}</td></tr>`).join('')+'</table></div>';
+}
+fetch('/api/graph').then(r=>r.json()).then(d=>{
+ G=d;d.nodes.forEach(n=>N[n.id]=n);
+ const o=d.nodes.filter(n=>!n.junction).map(n=>`<option value="${n.id}">${n.name}</option>`).join('');
+ $('start').innerHTML=o;$('goal').innerHTML=o;$('start').value='main_gate';$('goal').value='library';$('start').onchange=$('goal').onchange=draw;draw();
+});
+</script>{% endblock %}
